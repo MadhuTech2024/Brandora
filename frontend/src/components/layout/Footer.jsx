@@ -70,8 +70,8 @@ export function Footer() {
           </div>
         </div>
         <div className="flex flex-col gap-3 pt-7 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; 2026 AdConnect. All rights reserved.</p>
-          <p>Demo marketplace interface — no live transactions.</p>
+          <p>&copy; 2026 Brandora. All rights reserved.</p>
+          <p>Professional creator and brand collaboration marketplace.</p>
         </div>
       </Container>
     </footer>

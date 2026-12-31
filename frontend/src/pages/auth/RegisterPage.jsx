@@ -118,7 +118,6 @@ export function RegisterPage() {
                   checked={values.role === value}
                   onChange={() => update('role', value)}
                   className="sr-only"
-                  tabIndex={-1}
                 />
                 <span className="block text-sm font-bold text-[var(--color-ink)]">{label}</span>
                 <span className="mt-1 block text-xs leading-5 text-[var(--color-muted)]">

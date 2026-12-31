@@ -3,18 +3,27 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../hooks/useAuth'
+import { getApiErrorMessage } from '../../utils/authHelpers'
+import { LanguageSelector } from '../i18n/LanguageSelector'
 
-const titles = {
-  '/advertiser': 'Overview',
-  '/advertiser/campaigns': 'Campaigns',
-  '/advertiser/discover': 'Discover Creators',
-  '/advertiser/saved': 'Saved Creators',
-  '/advertiser/requests': 'Collaboration Requests',
-  '/advertiser/deliverables': 'Deliverables',
-  '/advertiser/analytics': 'Analytics',
-  '/advertiser/profile': 'Business Profile',
-  '/advertiser/settings': 'Settings',
-}
+const titles = [
+  ['/notifications', 'Notifications'],
+  ['/advertiser/campaigns/new', 'Create Campaign'],
+  ['/advertiser/campaigns', 'Campaigns'],
+  ['/advertiser/discover', 'Discover Creators'],
+  ['/advertiser/saved', 'Saved Creators'],
+  ['/advertiser/requests', 'Collaboration Requests'],
+  ['/advertiser/applications', 'Campaign Applications'],
+  ['/advertiser/deliverables', 'Deliverables'],
+  ['/advertiser/reviews', 'Reviews'],
+  ['/advertiser/payments', 'Payments'],
+  ['/advertiser/messages', 'Messages'],
+  ['/advertiser/analytics', 'Analytics'],
+  ['/advertiser/portfolio', 'Portfolio'],
+  ['/advertiser/profile', 'Business Profile'],
+  ['/advertiser/settings', 'Settings'],
+  ['/advertiser', 'Overview'],
+]
 
 export function AdvertiserHeader({ onMenu }) {
   const { user, logout } = useAuth()
@@ -22,16 +31,28 @@ export function AdvertiserHeader({ onMenu }) {
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const title =
-    Object.entries(titles).find(([path]) => location.pathname.startsWith(path))?.[1] ||
-    'Advertiser workspace'
+    titles.find(([path]) =>
+      path === '/advertiser'
+        ? location.pathname === '/advertiser'
+        : location.pathname.startsWith(path),
+    )?.[1] || 'Advertiser workspace'
 
   const handleLogout = async () => {
-    await logout()
-    navigate('/login', { replace: true })
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      navigate('/login', {
+        replace: true,
+        state: {
+          notice: `You are signed out on this device, but the server could not confirm session revocation. ${getApiErrorMessage(error)}`,
+        },
+      })
+    }
   }
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-[var(--color-border)] bg-white px-5 lg:px-8">
+    <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-[var(--color-border)] bg-white px-5 lg:px-8">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -46,6 +67,8 @@ export function AdvertiserHeader({ onMenu }) {
           <h1 className="text-lg font-bold text-[var(--color-ink)]">{title}</h1>
         </div>
       </div>
+      <div className="flex items-center gap-2">
+        <LanguageSelector />
       <div className="relative">
         <button
           type="button"
@@ -80,6 +103,7 @@ export function AdvertiserHeader({ onMenu }) {
             </button>
           </div>
         )}
+      </div>
       </div>
     </header>
   )

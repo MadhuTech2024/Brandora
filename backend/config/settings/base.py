@@ -80,6 +80,10 @@ INSTALLED_APPS = [
     "payments",
     "reviews",
     "notifications",
+    "analytics",
+    "moderation",
+    "connections",
+    "discovery",
 ]
 
 MIDDLEWARE = [
@@ -137,11 +141,12 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+PRIVATE_MEDIA_ROOT = BASE_DIR.parent / "private_media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "accounts.authentication.SuspendedSafeJWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
@@ -151,6 +156,17 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 12,
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_register": "5/hour",
+        "auth_login": "10/minute",
+        "auth_refresh": "30/minute",
+        "password_reset_request": "5/hour",
+        "password_reset_confirm": "10/hour",
+        "conversation_create": "10/hour",
+        "messaging_write": "30/minute",
+        "messaging_attachment": "10/minute",
+        "messaging_read": "60/minute",
+    },
 }
 
 CORS_ALLOWED_ORIGINS = csv_env(
@@ -172,3 +188,20 @@ SIMPLE_JWT = {
 AUTH_COOKIE_NAME = "adconnect_refresh"
 AUTH_COOKIE_SECURE = os.getenv("DJANGO_COOKIE_SECURE", "false").lower() == "true"
 AUTH_COOKIE_SAMESITE = os.getenv("DJANGO_COOKIE_SAMESITE", "Lax")
+
+PASSWORD_RESET_TIMEOUT = 60 * 60
+FRONTEND_BASE_URL = os.getenv(
+    "DJANGO_FRONTEND_URL",
+    "http://localhost:5173",
+).rstrip("/")
+EMAIL_BACKEND = os.getenv(
+    "DJANGO_EMAIL_BACKEND",
+    "django.core.mail.backends.locmem.EmailBackend",
+)
+EMAIL_HOST = os.getenv("DJANGO_EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("DJANGO_EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("DJANGO_EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("DJANGO_EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("DJANGO_EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_TIMEOUT = int(os.getenv("DJANGO_EMAIL_TIMEOUT", "10"))
+DEFAULT_FROM_EMAIL = os.getenv("DJANGO_DEFAULT_FROM_EMAIL", "no-reply@localhost")

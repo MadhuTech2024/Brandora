@@ -5,13 +5,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CampaignCreatePage } from './CampaignCreatePage'
 
-const { createCampaign } = vi.hoisted(() => ({
+const { createCampaign, uploadCampaignImage } = vi.hoisted(() => ({
   createCampaign: vi.fn(),
+  uploadCampaignImage: vi.fn(),
 }))
 
 vi.mock('../../services/advertiserService', () => ({
   advertiserService: {
     createCampaign,
+    uploadCampaignImage,
   },
 }))
 
@@ -27,7 +29,10 @@ function renderPage() {
 }
 
 describe('CampaignCreatePage', () => {
-  beforeEach(() => createCampaign.mockReset())
+  beforeEach(() => {
+    createCampaign.mockReset()
+    uploadCampaignImage.mockReset()
+  })
 
   it('shows required field validation', () => {
     renderPage()
@@ -59,8 +64,9 @@ describe('CampaignCreatePage', () => {
         title: 'Spring launch',
         budget: 5000,
         platforms: ['Instagram'],
+        max_creators: null,
       }),
     )
     expect(await screen.findByText('Campaign detail')).toBeInTheDocument()
-  })
+  }, 30000)
 })

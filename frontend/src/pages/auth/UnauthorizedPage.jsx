@@ -17,7 +17,7 @@ export function UnauthorizedPage() {
             This area is not available for your account role.
           </p>
           <Button as={Link} to="/" variant="secondary" className="mt-6">
-            Return to AdConnect
+            Return to Brandora
           </Button>
         </div>
       </Container>

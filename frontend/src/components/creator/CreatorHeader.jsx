@@ -3,18 +3,26 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../hooks/useAuth'
+import { getApiErrorMessage } from '../../utils/authHelpers'
+import { LanguageSelector } from '../i18n/LanguageSelector'
 
-const titles = {
-  '/creator': 'Overview',
-  '/creator/opportunities': 'Opportunities',
-  '/creator/requests': 'Collaboration Requests',
-  '/creator/collaborations': 'My Collaborations',
-  '/creator/deliverables': 'Deliverables',
-  '/creator/profile': 'My Profile',
-  '/creator/portfolio': 'Portfolio',
-  '/creator/earnings': 'Earnings',
-  '/creator/settings': 'Settings',
-}
+const titles = [
+  ['/notifications', 'Notifications'],
+  ['/creator/opportunities', 'Opportunities'],
+  ['/creator/discover', 'Discover Organizations'],
+  ['/creator/requests', 'Collaboration Requests'],
+  ['/creator/applications', 'Campaign Applications'],
+  ['/creator/collaborations', 'Collaborations'],
+  ['/creator/deliverables', 'Deliverables'],
+  ['/creator/reviews', 'Reviews'],
+  ['/creator/analytics', 'Analytics'],
+  ['/creator/messages', 'Messages'],
+  ['/creator/profile', 'My Profile'],
+  ['/creator/portfolio', 'Portfolio'],
+  ['/creator/earnings', 'Earnings'],
+  ['/creator/settings', 'Settings'],
+  ['/creator', 'Overview'],
+]
 
 export function CreatorHeader({ onMenu }) {
   const { user, logout } = useAuth()
@@ -22,16 +30,28 @@ export function CreatorHeader({ onMenu }) {
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const title =
-    Object.entries(titles).find(([path]) => location.pathname.startsWith(path))?.[1] ||
-    'Creator workspace'
+    titles.find(([path]) =>
+      path === '/creator'
+        ? location.pathname === '/creator'
+        : location.pathname.startsWith(path),
+    )?.[1] || 'Creator workspace'
 
   const handleLogout = async () => {
-    await logout()
-    navigate('/login', { replace: true })
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      navigate('/login', {
+        replace: true,
+        state: {
+          notice: `You are signed out on this device, but the server could not confirm session revocation. ${getApiErrorMessage(error)}`,
+        },
+      })
+    }
   }
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-[var(--color-border)] bg-white px-5 lg:px-8">
+    <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-[var(--color-border)] bg-white px-5 lg:px-8">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -46,6 +66,8 @@ export function CreatorHeader({ onMenu }) {
           <h1 className="text-lg font-bold text-[var(--color-ink)]">{title}</h1>
         </div>
       </div>
+      <div className="flex items-center gap-2">
+        <LanguageSelector />
       <div className="relative">
         <button
           type="button"
@@ -82,6 +104,7 @@ export function CreatorHeader({ onMenu }) {
             </button>
           </div>
         )}
+      </div>
       </div>
     </header>
   )

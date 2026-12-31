@@ -68,6 +68,11 @@ export function LoginPage() {
             {formError}
           </div>
         )}
+        {location.state?.notice && (
+          <p role="status" className="mb-5 rounded-[var(--radius-md)] bg-[var(--color-warning-soft)] p-3 text-sm text-[var(--color-ink)]">
+            {location.state.notice}
+          </p>
+        )}
         <div className="space-y-5">
           <Input
             id="login-email"

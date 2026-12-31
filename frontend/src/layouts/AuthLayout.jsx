@@ -10,7 +10,7 @@ export function AuthLayout({ children, title, description }) {
         <section className="hidden bg-[var(--color-brand)] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between">
           <Logo inverse />
           <div className="max-w-md">
-            <p className="text-sm font-semibold text-[#87D8CC]">AdConnect marketplace</p>
+            <p className="text-sm font-semibold text-[#5cd1bf]">Brandora marketplace</p>
             <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight">
               Where brands meet creativity.
             </h1>
@@ -19,7 +19,7 @@ export function AuthLayout({ children, title, description }) {
               professional creator partnerships.
             </p>
           </div>
-          <p className="text-xs text-slate-400">Secure account access for AdConnect.</p>
+          <p className="text-xs text-slate-400">Secure account access for Brandora.</p>
         </section>
 
         <section className="flex items-center justify-center px-5 py-8 sm:px-8 lg:px-12">
@@ -37,7 +37,7 @@ export function AuthLayout({ children, title, description }) {
             <div className="mt-8">{children}</div>
             <p className="mt-8 text-center text-xs text-[var(--color-muted)]">
               <Link to="/" className="font-semibold text-[var(--color-action)] hover:underline">
-                Return to AdConnect
+                Return to Brandora
               </Link>
             </p>
           </motion.div>

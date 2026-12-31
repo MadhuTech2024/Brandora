@@ -25,6 +25,15 @@ function renderPage() {
 describe('RegisterPage', () => {
   beforeEach(() => register.mockReset())
 
+  it('keeps the account type radio group keyboard accessible', () => {
+    renderPage()
+
+    expect(screen.getByRole('radio', { name: /Advertiser/ })).not.toHaveAttribute(
+      'tabindex',
+      '-1',
+    )
+  })
+
   it('validates password confirmation', async () => {
     const user = userEvent.setup()
     renderPage()

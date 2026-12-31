@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getSafeRedirect, normalizeApiErrors } from './authHelpers'
+import { getApiErrorMessage, getSafeRedirect, normalizeApiErrors } from './authHelpers'
 
 describe('authHelpers', () => {
   it('normalizes detail and field validation errors', () => {
@@ -29,5 +29,18 @@ describe('authHelpers', () => {
     expect(getSafeRedirect('?next=%2Fcreators%2Fmaya-chen')).toBe('/creators/maya-chen')
     expect(getSafeRedirect('?next=https%3A%2F%2Fexample.com')).toBeNull()
     expect(getSafeRedirect('?next=%2F%2Fexample.com')).toBeNull()
+  })
+
+  it('does not expose server error details and includes field validation feedback', () => {
+    expect(
+      normalizeApiErrors({
+        response: { status: 500, data: { detail: 'internal database information' } },
+      }).form,
+    ).toBe('The server could not complete the request. Try again in a moment.')
+    expect(
+      getApiErrorMessage({
+        response: { status: 400, data: { creator_id: ['An active request already exists.'] } },
+      }),
+    ).toBe('An active request already exists.')
   })
 })

@@ -30,6 +30,10 @@ class UserSerializer(serializers.ModelSerializer):
         read_only=True,
     )
     image_url = serializers.URLField(source="profile.image_url", read_only=True)
+    preferred_language = serializers.CharField(
+        source="profile.preferred_language",
+        read_only=True,
+    )
     full_name = serializers.SerializerMethodField()
 
     class Meta:
@@ -48,6 +52,7 @@ class UserSerializer(serializers.ModelSerializer):
             "audience_size",
             "starting_price",
             "image_url",
+            "preferred_language",
         )
 
     def get_full_name(self, obj):
@@ -159,6 +164,29 @@ class CreatorProfileSerializer(serializers.ModelSerializer):
         source="profile.image_url",
         allow_blank=True,
     )
+    visibility = serializers.ChoiceField(
+        source="profile.visibility",
+        choices=UserProfile.Visibility.choices,
+    )
+    niche = serializers.CharField(
+        source="profile.niche",
+        max_length=150,
+        allow_blank=True,
+        required=False,
+    )
+    skills = serializers.JSONField(source="profile.skills", required=False)
+    languages = serializers.JSONField(source="profile.languages", required=False)
+    preferred_language = serializers.ChoiceField(
+        source="profile.preferred_language",
+        choices=["en", "te", "hi", "ta", "kn"],
+        required=False,
+    )
+    profile_image = serializers.FileField(
+        source="profile.profile_image",
+        required=False,
+        allow_null=True,
+    )
+    profile_image_url = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -171,7 +199,27 @@ class CreatorProfileSerializer(serializers.ModelSerializer):
             "audience_size",
             "starting_price",
             "image_url",
+            "visibility",
+            "niche",
+            "skills",
+            "languages",
+            "preferred_language",
+            "profile_image",
+            "profile_image_url",
         )
+
+    def get_profile_image_url(self, obj):
+        if not obj.profile.profile_image:
+            return ""
+        request = self.context.get("request")
+        path = "/api/auth/creator/profile/image/"
+        return request.build_absolute_uri(path) if request else path
+
+    def validate_profile_image(self, value):
+        from config.media_validation import validate_image_upload
+
+        validate_image_upload(value)
+        return value
 
     def validate_categories(self, value):
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):

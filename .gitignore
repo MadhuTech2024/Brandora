@@ -35,8 +35,10 @@ htmlcov/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
+*.sqlite3.backup*
 media/
 staticfiles/
+private_media/
 
 # Environment files
 .env
@@ -59,3 +61,4 @@ dist/
 .DS_Store
 Thumbs.db
 .neon
+.agents/

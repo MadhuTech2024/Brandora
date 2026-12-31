@@ -17,6 +17,7 @@ APPROVED and REJECTED are terminal. A collaboration completes only after all
 its deliverables have been approved.
 """
 
+from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from .models import CollaborationRequest, Deliverable
@@ -74,7 +75,17 @@ DELIVERABLE_TRANSITIONS = {
 }
 
 
+@transaction.atomic
 def sync_collaboration_status(collaboration):
+    collaboration = CollaborationRequest.objects.select_for_update().get(
+        pk=collaboration.pk
+    )
+    if collaboration.status in {
+        CollaborationRequest.Status.REJECTED,
+        CollaborationRequest.Status.COMPLETED,
+    }:
+        return
+
     deliverable_statuses = list(
         collaboration.deliverables.values_list("status", flat=True)
     )

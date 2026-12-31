@@ -7,23 +7,31 @@ export function useCreatorResource(loader, dependencies = []) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const loaderRef = useRef(loader)
+  const requestIdRef = useRef(0)
+  const controllerRef = useRef(null)
   const dependencyKey = JSON.stringify(dependencies)
   const updateLoader = useEffectEvent(() => {
     loaderRef.current = loader
   })
 
   const reload = useCallback(async () => {
+    const requestId = ++requestIdRef.current
+    controllerRef.current?.abort()
+    const controller = new AbortController()
+    controllerRef.current = controller
     setIsLoading(true)
     setError('')
     try {
-      const response = await loaderRef.current()
-      setData(response)
+      const response = await loaderRef.current(controller.signal)
+      if (requestId === requestIdRef.current) setData(response)
       return response
     } catch (requestError) {
-      setError(normalizeApiErrors(requestError).form)
+      if (!controller.signal.aborted && requestId === requestIdRef.current) {
+        setError(normalizeApiErrors(requestError).form)
+      }
       return null
     } finally {
-      setIsLoading(false)
+      if (requestId === requestIdRef.current) setIsLoading(false)
     }
   }, [])
 
@@ -33,6 +41,10 @@ export function useCreatorResource(loader, dependencies = []) {
     // Loading state is intentionally reset before an external request begins.
     // eslint-disable-next-line react/set-state-in-effect
     load()
+    return () => {
+      requestIdRef.current += 1
+      controllerRef.current?.abort()
+    }
   }, [dependencyKey])
 
   return { data, isLoading, error, reload, setData }

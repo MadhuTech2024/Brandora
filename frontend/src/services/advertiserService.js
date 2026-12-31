@@ -5,16 +5,55 @@ function listData(response) {
 }
 
 export const advertiserService = {
-  async getDashboard() {
-    const response = await api.get('/campaigns/summary/')
+  async uploadCampaignImage(campaignId, file) {
+    const formData = new FormData()
+    formData.append('media_file', file)
+    const response = await api.post(
+      `/campaigns/${campaignId}/product_images/`,
+      formData,
+    )
     return response.data
   },
-  async getCampaigns(params = {}) {
-    const response = await api.get('/campaigns/', { params })
+  async uploadAdvertiserLogo(file) {
+    const formData = new FormData()
+    formData.append('logo_file', file)
+    const response = await api.patch('/advertiser/profile/logo/', formData)
     return response.data
   },
-  async getCampaign(id) {
-    const response = await api.get(`/campaigns/${id}/`)
+  async getDashboard(config = {}) {
+    const response = await api.get('/campaigns/summary/', config)
+    return response.data
+  },
+  async getCampaigns(params = {}, config = {}) {
+    const response = await api.get('/campaigns/', { ...config, params })
+    return response.data
+  },
+  async getCampaign(id, config = {}) {
+    const response = await api.get(`/campaigns/${id}/`, config)
+    return response.data
+  },
+  async getManagedApplications(params = {}, config = {}) {
+    const response = await api.get('/campaigns/managed-applications/', {
+      ...config,
+      params,
+    })
+    return response.data
+  },
+  async getManagedApplication(id, config = {}) {
+    const response = await api.get(`/campaigns/managed-applications/${id}/`, config)
+    return response.data
+  },
+  async acceptCampaignApplication(id) {
+    const response = await api.post(
+      `/campaigns/managed-applications/${id}/accept/`,
+    )
+    return response.data
+  },
+  async rejectCampaignApplication(id, reason = '') {
+    const response = await api.post(
+      `/campaigns/managed-applications/${id}/reject/`,
+      { reason },
+    )
     return response.data
   },
   async createCampaign(data) {
@@ -25,19 +64,28 @@ export const advertiserService = {
     const response = await api.patch(`/campaigns/${id}/`, data)
     return response.data
   },
-  async deleteCampaign(id) {
-    await api.delete(`/campaigns/${id}/`)
-  },
-  async getCreators(params = {}) {
-    const response = await api.get('/collaborations/creators/', { params })
+  async cancelCampaign(id) {
+    const response = await api.post(`/campaigns/${id}/cancel/`)
     return response.data
   },
-  async getCreator(id) {
-    const response = await api.get(`/collaborations/creators/${id}/`)
+  async publishCampaignPortfolio(id) {
+    const response = await api.post(`/campaigns/${id}/publish_portfolio/`)
     return response.data
   },
-  async getSavedCreators(params = {}) {
-    const response = await api.get('/collaborations/saved-creators/', { params })
+  async unpublishCampaignPortfolio(id) {
+    const response = await api.post(`/campaigns/${id}/unpublish_portfolio/`)
+    return response.data
+  },
+  async getCreators(params = {}, config = {}) {
+    const response = await api.get('/discovery/creators/', { ...config, params })
+    return response.data
+  },
+  async getCreator(id, config = {}) {
+    const response = await api.get(`/collaborations/creators/${id}/`, config)
+    return response.data
+  },
+  async getSavedCreators(params = {}, config = {}) {
+    const response = await api.get('/collaborations/saved-creators/', { ...config, params })
     return response.data
   },
   async saveCreator(creatorId) {
@@ -49,16 +97,16 @@ export const advertiserService = {
   async removeSavedCreator(id) {
     await api.delete(`/collaborations/saved-creators/${id}/`)
   },
-  async getCollaborationRequests(params = {}) {
-    const response = await api.get('/collaborations/requests/', { params })
+  async getCollaborationRequests(params = {}, config = {}) {
+    const response = await api.get('/collaborations/requests/', { ...config, params })
     return response.data
   },
   async createCollaborationRequest(data) {
     const response = await api.post('/collaborations/requests/', data)
     return response.data
   },
-  async getDeliverables(params = {}) {
-    const response = await api.get('/collaborations/deliverables/', { params })
+  async getDeliverables(params = {}, config = {}) {
+    const response = await api.get('/collaborations/deliverables/', { ...config, params })
     return response.data
   },
   async reviewDeliverable(id, data) {
@@ -68,8 +116,8 @@ export const advertiserService = {
     )
     return response.data
   },
-  async getAdvertiserProfile() {
-    const response = await api.get('/advertiser/profile/')
+  async getAdvertiserProfile(config = {}) {
+    const response = await api.get('/advertiser/profile/', config)
     return response.data
   },
   async updateAdvertiserProfile(data) {

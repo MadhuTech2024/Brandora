@@ -1,19 +1,29 @@
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef
+from django.http import FileResponse, Http404
+from django.core.files.storage import FileSystemStorage
 from django.utils import timezone
 from rest_framework import filters, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import MethodNotAllowed, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
+from rest_framework.views import APIView
+from rest_framework.permissions import AllowAny
 
 from advertisers.permissions import IsAdvertiser
+from campaigns.application_services import ensure_capacity
+from campaigns.models import Campaign
+from notifications.models import ApplicationNotification
+from notifications.services import create_notification
+from reviews.models import Review
 from .models import CollaborationRequest, Deliverable, PortfolioItem, SavedCreator
 from .serializers import (
     CollaborationRequestSerializer,
     CreatorSummarySerializer,
-    DeliverableSerializer,
     CreatorCollaborationSerializer,
+    DeliverableSerializer,
     CreatorDeliverableSerializer,
     PortfolioItemSerializer,
     SavedCreatorSerializer,
@@ -53,9 +63,19 @@ class CreatorDirectoryViewSet(ReadOnlyModelViewSet):
     def get_queryset(self):
         from accounts.models import UserProfile
         from django.contrib.auth.models import User
+        from connections.privacy import is_approved_connection
 
-        return User.objects.filter(
+        public_or_connected_ids = []
+        for creator in User.objects.filter(
             profile__role=UserProfile.Role.CREATOR
+        ).select_related("profile"):
+            if (
+                creator.profile.visibility == "PUBLIC"
+                or is_approved_connection(self.request.user, creator)
+            ):
+                public_or_connected_ids.append(creator.pk)
+        return User.objects.filter(
+            pk__in=public_or_connected_ids
         ).select_related("profile")
 
     def list(self, request, *args, **kwargs):
@@ -78,10 +98,20 @@ class SavedCreatorViewSet(ModelViewSet):
     http_method_names = ("get", "post", "delete", "head", "options")
 
     def get_queryset(self):
-        return SavedCreator.objects.filter(advertiser=self.request.user).select_related(
+        queryset = SavedCreator.objects.filter(advertiser=self.request.user).select_related(
             "creator",
             "creator__profile",
         )
+        creator_ids = self.request.query_params.get("creator_ids")
+        if creator_ids is not None:
+            try:
+                ids = [int(value) for value in creator_ids.split(",") if value]
+            except ValueError as exc:
+                raise ValidationError(
+                    {"creator_ids": "Use a comma-separated list of creator IDs."}
+                ) from exc
+            queryset = queryset.filter(creator_id__in=ids)
+        return queryset
 
     def perform_create(self, serializer):
         serializer.save(advertiser=self.request.user)
@@ -97,6 +127,13 @@ class CollaborationRequestViewSet(ModelViewSet):
     def get_queryset(self):
         queryset = CollaborationRequest.objects.filter(
             advertiser=self.request.user
+        ).annotate(
+            has_submitted_review=Exists(
+                Review.objects.filter(
+                    collaboration_id=OuterRef("pk"),
+                    reviewer_id=self.request.user.pk,
+                )
+            )
         ).select_related("creator", "creator__profile", "campaign")
         status_filter = self.request.query_params.get("status")
         if status_filter:
@@ -106,7 +143,42 @@ class CollaborationRequestViewSet(ModelViewSet):
     def perform_create(self, serializer):
         try:
             with transaction.atomic():
-                serializer.save(advertiser=self.request.user)
+                campaign = Campaign.objects.select_for_update().get(
+                    pk=serializer.validated_data["campaign"].pk,
+                    advertiser=self.request.user,
+                )
+                if campaign.status == Campaign.Status.CANCELLED:
+                    raise ValidationError(
+                        {
+                            "campaign_id": (
+                                "Cancelled campaigns cannot receive new "
+                                "collaboration requests."
+                            )
+                        }
+                    )
+                ensure_capacity(campaign)
+                collaboration = serializer.save(
+                    advertiser=self.request.user,
+                    campaign=campaign,
+                )
+                create_notification(
+                    recipient_id=collaboration.creator_id,
+                    actor=self.request.user,
+                    event_type=ApplicationNotification.EventType.COLLABORATION_REQUESTED,
+                    event_key=(
+                        f"collaboration:{collaboration.pk}:requested:"
+                        f"{collaboration.creator_id}"
+                    ),
+                    title="New collaboration request",
+                    description=(
+                        f"You received a collaboration request for "
+                        f"{collaboration.campaign.title}."
+                    ),
+                    related_entity_type=(
+                        ApplicationNotification.RelatedEntityType.COLLABORATION
+                    ),
+                    related_entity_id=collaboration.pk,
+                )
         except IntegrityError as exc:
             database_error = exc.__cause__
             constraint_name = getattr(
@@ -142,7 +214,7 @@ class DeliverableViewSet(ModelViewSet):
     http_method_names = ("get", "post", "head", "options")
 
     def get_queryset(self):
-        return Deliverable.objects.filter(
+        queryset = Deliverable.objects.filter(
             collaboration__advertiser=self.request.user
         ).select_related(
             "collaboration",
@@ -150,6 +222,10 @@ class DeliverableViewSet(ModelViewSet):
             "collaboration__creator",
             "collaboration__creator__profile",
         )
+        status_filter = self.request.query_params.get("status")
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        return queryset
 
     def create(self, request, *args, **kwargs):
         return Response(
@@ -228,6 +304,13 @@ class CreatorCollaborationViewSet(ModelViewSet):
     def get_queryset(self):
         queryset = CollaborationRequest.objects.filter(
             creator=self.request.user
+        ).annotate(
+            has_submitted_review=Exists(
+                Review.objects.filter(
+                    collaboration_id=OuterRef("pk"),
+                    reviewer_id=self.request.user.pk,
+                )
+            )
         ).select_related(
             "advertiser",
             "advertiser__advertiser_profile",
@@ -236,7 +319,18 @@ class CreatorCollaborationViewSet(ModelViewSet):
         status_filter = self.request.query_params.get("status")
         if status_filter:
             queryset = queryset.filter(status=status_filter)
+        elif self.request.query_params.get("active") == "true":
+            queryset = queryset.exclude(
+                status__in=(
+                    CollaborationRequest.Status.PENDING,
+                    CollaborationRequest.Status.REJECTED,
+                    CollaborationRequest.Status.COMPLETED,
+                )
+            )
         return queryset
+
+    def create(self, request, *args, **kwargs):
+        raise MethodNotAllowed(request.method)
 
     @action(detail=True, methods=["post"])
     @transaction.atomic
@@ -260,9 +354,60 @@ class CreatorCollaborationViewSet(ModelViewSet):
                 {"decision": "Choose ACCEPTED or REJECTED."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if decision == CollaborationRequest.Status.ACCEPTED:
+            campaign = Campaign.objects.select_for_update().get(
+                pk=collaboration.campaign_id
+            )
+            if campaign.status == Campaign.Status.CANCELLED:
+                return Response(
+                    {"detail": "This campaign no longer accepts invitations."},
+                    status=status.HTTP_409_CONFLICT,
+                )
         collaboration.status = decision
         collaboration.responded_at = timezone.now()
         collaboration.save(update_fields=("status", "responded_at", "updated_at"))
+        if (
+            decision == CollaborationRequest.Status.ACCEPTED
+            and collaboration.budget is not None
+        ):
+            from payments.services import ensure_agreement
+            ensure_agreement(
+                collaboration,
+                source=(
+                    "APPLICATION"
+                    if hasattr(collaboration, "source_application")
+                    and collaboration.source_application is not None
+                    else "COLLABORATION"
+                ),
+            )
+        event_type = (
+            ApplicationNotification.EventType.COLLABORATION_ACCEPTED
+            if decision == CollaborationRequest.Status.ACCEPTED
+            else ApplicationNotification.EventType.COLLABORATION_REJECTED
+        )
+        decision_label = (
+            "accepted"
+            if decision == CollaborationRequest.Status.ACCEPTED
+            else "rejected"
+        )
+        create_notification(
+            recipient_id=collaboration.advertiser_id,
+            actor=request.user,
+            event_type=event_type,
+            event_key=(
+                f"collaboration:{collaboration.pk}:{decision.lower()}:"
+                f"{collaboration.advertiser_id}"
+            ),
+            title=f"Collaboration {decision_label}",
+            description=(
+                f"Your collaboration request for "
+                f"{collaboration.campaign.title} was {decision_label}."
+            ),
+            related_entity_type=(
+                ApplicationNotification.RelatedEntityType.COLLABORATION
+            ),
+            related_entity_id=collaboration.pk,
+        )
         return Response(self.get_serializer(collaboration).data)
 
 
@@ -274,12 +419,16 @@ class CreatorDeliverableViewSet(ModelViewSet):
     http_method_names = ("get", "patch", "head", "options")
 
     def get_queryset(self):
-        return Deliverable.objects.filter(
+        queryset = Deliverable.objects.filter(
             collaboration__creator=self.request.user
         ).select_related(
             "collaboration",
             "collaboration__campaign",
         )
+        status_filter = self.request.query_params.get("status")
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        return queryset
 
     @transaction.atomic
     def partial_update(self, request, *args, **kwargs):
@@ -348,3 +497,113 @@ class PortfolioItemViewSet(ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(creator=self.request.user)
+
+
+class PublicCreatorPortfolioView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, creator_id):
+        from django.contrib.auth.models import User
+        from accounts.models import UserProfile
+        from connections.privacy import can_view_profile, visible_portfolio_items
+
+        creator = User.objects.filter(
+            pk=creator_id,
+            profile__role=UserProfile.Role.CREATOR,
+        ).select_related("profile").first()
+        if creator is None:
+            raise Http404
+        if not can_view_profile(request.user, creator):
+            return Response(
+                {
+                    "id": creator.pk,
+                    "is_private": True,
+                    "items": [],
+                }
+            )
+
+        queryset = visible_portfolio_items(request.user, creator).filter(
+            is_published=True
+        )
+        if request.query_params.get("category"):
+            queryset = queryset.filter(
+                category__icontains=request.query_params["category"]
+            )
+        page = int(request.query_params.get("page", 1))
+        if page < 1:
+            page = 1
+        page_size = 12
+        start = (page - 1) * page_size
+        items = queryset[start:start + page_size]
+        data = [
+            {
+                "id": item.pk,
+                "title": item.title,
+                "description": item.description,
+                "category": item.category,
+                "platform": item.platform,
+                "external_url": item.external_url,
+                "image_url": item.image_url,
+                "is_private": item.is_private,
+                "media_available": bool(item.media_file),
+            }
+            for item in items
+        ]
+        return Response(
+            {
+                "id": creator.pk,
+                "is_private": creator.profile.visibility == "PRIVATE",
+                "count": queryset.count(),
+                "items": data,
+            }
+        )
+
+
+class PortfolioMediaView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, item_id):
+        from connections.privacy import can_view_profile, can_view_portfolio_item
+
+        item = PortfolioItem.objects.select_related(
+            "creator",
+            "creator__profile",
+        ).filter(pk=item_id).first()
+        if item is None:
+            raise Http404
+        if not can_view_profile(request.user, item.creator):
+            return Response(
+                {"detail": "This portfolio media is not available."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if not can_view_portfolio_item(request.user, item):
+            return Response(
+                {"detail": "This portfolio media is not available."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if not item.is_published and not (
+            request.user.is_authenticated
+            and request.user.pk == item.creator_id
+        ):
+            return Response(
+                {"detail": "This portfolio media is not published."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not item.media_file:
+            return Response(
+                {"detail": "No media file is available."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        try:
+            file_handle = item.media_file.open("rb")
+        except (FileNotFoundError, OSError):
+            return Response(
+                {"detail": "Media file not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        download = request.query_params.get("download") == "1"
+        return FileResponse(
+            file_handle,
+            as_attachment=download,
+            filename=item.media_file.name.rsplit("/", 1)[-1],
+        )

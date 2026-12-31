@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from .models import UserProfile
@@ -110,6 +111,27 @@ class AuthenticationTests(TestCase):
         )
         self.assertEqual(logout_response.status_code, 204)
 
+    @override_settings(AUTH_COOKIE_SECURE=True, AUTH_COOKIE_SAMESITE="Lax")
+    def test_login_refresh_cookie_security_attributes(self):
+        User.objects.create_user(
+            username="cookie@example.com",
+            email="cookie@example.com",
+            password="StrongPass123!",
+        )
+        response = self.client.post(
+            "/api/auth/login/",
+            {"email": "cookie@example.com", "password": "StrongPass123!"},
+            format="json",
+            **self.headers,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        cookie = response.cookies["adconnect_refresh"]
+        self.assertTrue(cookie["secure"])
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Lax")
+        self.assertEqual(cookie["path"], "/api/auth/")
+
     def test_invalid_login_returns_unauthorized(self):
         response = self.client.post(
             "/api/auth/login/",
@@ -127,6 +149,54 @@ class AuthenticationTests(TestCase):
             **self.headers,
         )
         self.assertEqual(response.status_code, 204)
+
+    def test_existing_access_token_is_rejected_after_suspension(self):
+        user = User.objects.create_user(
+            username="suspended@example.com",
+            email="suspended@example.com",
+            password="StrongPass123!",
+        )
+        profile = UserProfile.objects.create(
+            user=user,
+            role=UserProfile.Role.CREATOR,
+            creator_display_name="Suspended Creator",
+        )
+        login_response = self.client.post(
+            "/api/auth/login/",
+            {"email": "suspended@example.com", "password": "StrongPass123!"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(login_response.status_code, 200)
+        access_token = login_response.data["access"]
+
+        profile.is_suspended = True
+        profile.suspended_at = timezone.now()
+        profile.save(update_fields=("is_suspended", "suspended_at"))
+        user.is_active = False
+        user.save(update_fields=("is_active",))
+
+        protected = self.client.get(
+            "/api/auth/me/",
+            HTTP_AUTHORIZATION=f"Bearer {access_token}",
+        )
+        self.assertIn(protected.status_code, (401, 403))
+
+        public = self.client.get(
+            "/api/campaigns/discover/",
+        )
+        self.assertEqual(public.status_code, 200)
+
+        profile.is_suspended = False
+        profile.suspended_at = None
+        profile.save(update_fields=("is_suspended", "suspended_at"))
+        user.is_active = True
+        user.save(update_fields=("is_active",))
+        reinstated = self.client.get(
+            "/api/auth/me/",
+            HTTP_AUTHORIZATION=f"Bearer {access_token}",
+        )
+        self.assertEqual(reinstated.status_code, 200)
 
     def test_creator_can_update_own_profile(self):
         user = User.objects.create_user(

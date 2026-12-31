@@ -1,5 +1,6 @@
 import { ArrowLeft, MapPin, Users } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { ErrorPanel } from '../../components/advertiser/ErrorPanel'
 import { LoadingPanel } from '../../components/advertiser/LoadingPanel'
@@ -8,6 +9,8 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { useAdvertiserResource } from '../../hooks/useAdvertiserResource'
 import { advertiserService } from '../../services/advertiserService'
+import { messagingService } from '../../services/messagingService'
+import { getApiErrorMessage } from '../../utils/authHelpers'
 
 function formatAudience(value) {
   if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`
@@ -17,8 +20,11 @@ function formatAudience(value) {
 
 export function AdvertiserCreatorProfilePage() {
   const { creatorId } = useParams()
+  const navigate = useNavigate()
+  const [messageError, setMessageError] = useState('')
+  const [startingConversation, setStartingConversation] = useState(false)
   const resource = useAdvertiserResource(
-    () => advertiserService.getCreator(creatorId),
+    (signal) => advertiserService.getCreator(creatorId, { signal }),
     [creatorId],
   )
 
@@ -26,6 +32,23 @@ export function AdvertiserCreatorProfilePage() {
   if (resource.isLoading) return <LoadingPanel rows={5} />
 
   const creator = resource.data
+
+  const openConversation = async () => {
+    if (startingConversation) return
+    setStartingConversation(true)
+    setMessageError('')
+    try {
+      const conversation = await messagingService.createConversation({
+        recipient_id: Number(creatorId),
+      })
+      navigate(`/advertiser/messages/${conversation.id}`)
+    } catch (error) {
+      setMessageError(getApiErrorMessage(error, 'A conversation could not be opened.'))
+    } finally {
+      setStartingConversation(false)
+    }
+  }
+
   return (
     <div className="mx-auto max-w-5xl">
       <Link
@@ -76,6 +99,20 @@ export function AdvertiserCreatorProfilePage() {
             <Button as={Link} to="/advertiser/requests" className="mt-6">
               Create collaboration request
             </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="mt-6 md:ml-3"
+              onClick={openConversation}
+              disabled={startingConversation}
+            >
+              {startingConversation ? 'Opening…' : 'Message'}
+            </Button>
+            {messageError && (
+              <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
+                {messageError}
+              </p>
+            )}
           </div>
         </div>
       </Card>

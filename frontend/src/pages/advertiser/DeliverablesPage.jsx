@@ -7,25 +7,34 @@ import { LoadingPanel } from '../../components/advertiser/LoadingPanel'
 import { StatusBadge } from '../../components/advertiser/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { PaginationControls } from '../../components/ui/PaginationControls'
 import { Select } from '../../components/ui/Select'
 import { useAdvertiserResource } from '../../hooks/useAdvertiserResource'
 import { advertiserService } from '../../services/advertiserService'
+import { getApiErrorMessage } from '../../utils/authHelpers'
 
 export function DeliverablesPage() {
   const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
   const [reviewing, setReviewing] = useState(null)
   const [reviewStatus, setReviewStatus] = useState('APPROVED')
   const [reviewNotes, setReviewNotes] = useState('')
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const resource = useAdvertiserResource(
-    () => advertiserService.getDeliverables({ status: status || undefined }),
-    [status],
+    (signal) =>
+      advertiserService.getDeliverables(
+        { status: status || undefined, page },
+        { signal },
+      ),
+    [status, page],
   )
   const items = advertiserService.listData({ data: resource.data })
 
   const submitReview = async (event) => {
     event.preventDefault()
     setError('')
+    setIsSubmitting(true)
     try {
       await advertiserService.reviewDeliverable(reviewing.id, {
         status: reviewStatus,
@@ -33,9 +42,15 @@ export function DeliverablesPage() {
       })
       setReviewing(null)
       setReviewNotes('')
-      resource.reload()
+      if (page === 1) {
+        await resource.reload()
+      } else {
+        setPage(1)
+      }
     } catch (requestError) {
-      setError(requestError.response?.data?.review_notes || 'The review could not be saved.')
+      setError(getApiErrorMessage(requestError, 'The review could not be saved.'))
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -47,7 +62,10 @@ export function DeliverablesPage() {
         <p className="mt-2 text-sm text-[var(--color-muted)]">Review submitted work and provide clear feedback.</p>
       </div>
       <div className="mt-7 max-w-xs">
-        <Select id="deliverable-status" label="Review status" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <Select id="deliverable-status" label="Review status" value={status} onChange={(event) => {
+          setStatus(event.target.value)
+          setPage(1)
+        }}>
           <option value="">All deliverables</option>
           <option value="RESUBMITTED">Resubmitted</option>
           <option value="SUBMITTED">Submitted</option>
@@ -77,7 +95,10 @@ export function DeliverablesPage() {
                   </div>
                   <div className="flex gap-2">
                     {item.content_url && <a href={item.content_url} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 text-sm font-semibold text-[var(--color-ink)]">View submission</a>}
-                    {(item.status === 'SUBMITTED' || item.status === 'RESUBMITTED') && <Button onClick={() => setReviewing(item)}>Review</Button>}
+                    {(item.status === 'SUBMITTED' || item.status === 'RESUBMITTED') && <Button onClick={() => {
+                      setError('')
+                      setReviewing(item)
+                    }}>Review</Button>}
                   </div>
                 </div>
               </Card>
@@ -87,6 +108,9 @@ export function DeliverablesPage() {
           <AdvertiserEmptyState icon={FileCheck2} title="No deliverables to review" description="Submitted content will appear here when creators provide deliverables." />
         )}
       </div>
+      {!resource.error && !resource.isLoading && (
+        <PaginationControls data={resource.data} page={page} onPageChange={setPage} />
+      )}
 
       {reviewing && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-[rgba(15,27,45,0.55)] p-4">
@@ -105,8 +129,8 @@ export function DeliverablesPage() {
               </label>
             </div>
             <div className="mt-6 flex justify-end gap-3">
-              <Button type="button" variant="secondary" onClick={() => setReviewing(null)}>Cancel</Button>
-              <Button type="submit">Submit review</Button>
+              <Button type="button" variant="secondary" onClick={() => setReviewing(null)} disabled={isSubmitting}>Cancel</Button>
+              <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Submitting…' : 'Submit review'}</Button>
             </div>
           </form>
         </div>

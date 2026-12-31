@@ -17,13 +17,22 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
-from .views import HealthCheckView
+from .views import HealthCheckView, ReadinessCheckView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", HealthCheckView.as_view(), name="health-check"),
+    path("api/ready/", ReadinessCheckView.as_view(), name="readiness-check"),
     path("api/auth/", include("accounts.urls")),
     path("api/advertiser/", include("advertisers.urls")),
     path("api/campaigns/", include("campaigns.urls")),
     path("api/collaborations/", include("collaborations.urls")),
+    path("api/connections/", include("connections.urls")),
+    path("api/discovery/", include("discovery.urls")),
+    path("api/messaging/", include("messaging.urls")),
+    path("api/notifications/", include("notifications.urls")),
+    path("api/reviews/", include("reviews.urls")),
+    path("api/payments/", include("payments.urls")),
+    path("api/analytics/", include("analytics.urls")),
+    path("api/moderation/", include("moderation.urls")),
 ]

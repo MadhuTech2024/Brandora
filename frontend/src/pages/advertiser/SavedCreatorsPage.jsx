@@ -7,12 +7,20 @@ import { ErrorPanel } from '../../components/advertiser/ErrorPanel'
 import { LoadingPanel } from '../../components/advertiser/LoadingPanel'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { PaginationControls } from '../../components/ui/PaginationControls'
 import { useAdvertiserResource } from '../../hooks/useAdvertiserResource'
 import { advertiserService } from '../../services/advertiserService'
+import { getApiErrorMessage } from '../../utils/authHelpers'
 
 export function SavedCreatorsPage() {
   const [query, setQuery] = useState('')
-  const resource = useAdvertiserResource(() => advertiserService.getSavedCreators(), [])
+  const [page, setPage] = useState(1)
+  const [removingId, setRemovingId] = useState(null)
+  const [actionError, setActionError] = useState('')
+  const resource = useAdvertiserResource(
+    (signal) => advertiserService.getSavedCreators({ page }, { signal }),
+    [page],
+  )
   const items = advertiserService.listData({ data: resource.data })
   const visible = useMemo(
     () =>
@@ -23,8 +31,20 @@ export function SavedCreatorsPage() {
   )
 
   const remove = async (id) => {
-    await advertiserService.removeSavedCreator(id)
-    resource.reload()
+    setActionError('')
+    setRemovingId(id)
+    try {
+      await advertiserService.removeSavedCreator(id)
+      if (page === 1) {
+        await resource.reload()
+      } else {
+        setPage(1)
+      }
+    } catch (requestError) {
+      setActionError(getApiErrorMessage(requestError, 'The saved creator could not be removed.'))
+    } finally {
+      setRemovingId(null)
+    }
   }
 
   return (
@@ -40,12 +60,16 @@ export function SavedCreatorsPage() {
         <Search size={18} className="pointer-events-none absolute left-3.5 top-3 text-[var(--color-subtle)]" />
         <input
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setPage(1)
+          }}
           aria-label="Search saved creators"
-          placeholder="Search saved creators"
+          placeholder="Search this page's saved creators"
           className="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] pl-10 pr-3 text-sm focus:border-[var(--color-action)] focus:outline-none"
         />
       </div>
+      {actionError && <p role="alert" className="mt-5 text-sm text-[var(--color-danger)]">{actionError}</p>}
       <div className="mt-6">
         {resource.error ? (
           <ErrorPanel message={resource.error} onRetry={resource.reload} />
@@ -65,11 +89,11 @@ export function SavedCreatorsPage() {
                   </div>
                 </div>
                 <div className="mt-5 flex gap-3">
-                  <Button as={Link} to={`/creators/${item.creator.id}`} variant="secondary" className="flex-1">
+                  <Button as={Link} to={`/advertiser/discover/${item.creator.id}`} variant="secondary" className="flex-1">
                     View profile
                   </Button>
-                  <Button variant="ghost" onClick={() => remove(item.id)} aria-label={`Remove ${item.creator.display_name}`}>
-                    Remove
+                  <Button variant="ghost" onClick={() => remove(item.id)} disabled={removingId === item.id} aria-label={`Remove ${item.creator.display_name}`}>
+                    {removingId === item.id ? 'Removing…' : 'Remove'}
                   </Button>
                 </div>
               </Card>
@@ -84,6 +108,9 @@ export function SavedCreatorsPage() {
           />
         )}
       </div>
+      {!resource.error && !resource.isLoading && (
+        <PaginationControls data={resource.data} page={page} onPageChange={setPage} />
+      )}
     </div>
   )
 }

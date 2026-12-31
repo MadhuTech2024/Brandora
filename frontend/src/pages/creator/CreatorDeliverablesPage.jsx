@@ -6,25 +6,34 @@ import { CreatorStatusBadge } from '../../components/creator/CreatorStatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
+import { PaginationControls } from '../../components/ui/PaginationControls'
 import { Select } from '../../components/ui/Select'
 import { useCreatorResource } from '../../hooks/useCreatorResource'
 import { creatorService } from '../../services/creatorService'
+import { getApiErrorMessage } from '../../utils/authHelpers'
 
 export function CreatorDeliverablesPage() {
   const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
   const [submitting, setSubmitting] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [contentUrl, setContentUrl] = useState('')
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
   const resource = useCreatorResource(
-    () => creatorService.getDeliverables({ status: status || undefined }),
-    [status],
+    (signal) =>
+      creatorService.getDeliverables(
+        { status: status || undefined, page },
+        { signal },
+      ),
+    [status, page],
   )
   const items = creatorService.listData({ data: resource.data })
 
   const submit = async (event) => {
     event.preventDefault()
     setError('')
+    setIsSubmitting(true)
     try {
       await creatorService.submitDeliverable(submitting.id, {
         content_url: contentUrl,
@@ -33,9 +42,15 @@ export function CreatorDeliverablesPage() {
       setSubmitting(null)
       setContentUrl('')
       setNotes('')
-      resource.reload()
+      if (page === 1) {
+        await resource.reload()
+      } else {
+        setPage(1)
+      }
     } catch (requestError) {
-      setError(requestError.response?.data?.content_url || 'The submission could not be saved.')
+      setError(getApiErrorMessage(requestError, 'The submission could not be saved.'))
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -49,7 +64,10 @@ export function CreatorDeliverablesPage() {
         <p className="mt-2 text-sm text-[var(--color-muted)]">Submit work and respond to advertiser feedback.</p>
       </div>
       <div className="mt-7 max-w-xs">
-        <Select id="creator-deliverable-status" label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <Select id="creator-deliverable-status" label="Status" value={status} onChange={(event) => {
+          setStatus(event.target.value)
+          setPage(1)
+        }}>
           <option value="">All deliverables</option>
           <option value="DRAFT">Draft</option>
           <option value="SUBMITTED">Submitted</option>
@@ -79,8 +97,12 @@ export function CreatorDeliverablesPage() {
                       </p>
                     )}
                   </div>
+                  {!resource.error && !resource.isLoading && (
+                    <PaginationControls data={resource.data} page={page} onPageChange={setPage} />
+                  )}
                   {(item.status === 'DRAFT' || item.status === 'REVISION_REQUESTED') && (
                     <Button onClick={() => {
+                      setError('')
                       setSubmitting(item)
                       setContentUrl(item.content_url || '')
                       setNotes(item.notes || '')
@@ -113,8 +135,8 @@ export function CreatorDeliverablesPage() {
               </label>
             </div>
             <div className="mt-6 flex justify-end gap-3">
-              <Button type="button" variant="secondary" onClick={() => setSubmitting(null)}>Cancel</Button>
-              <Button type="submit">Submit</Button>
+              <Button type="button" variant="secondary" onClick={() => setSubmitting(null)} disabled={isSubmitting}>Cancel</Button>
+              <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Submitting…' : 'Submit'}</Button>
             </div>
           </form>
         </div>

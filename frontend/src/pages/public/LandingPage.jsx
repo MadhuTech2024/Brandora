@@ -41,6 +41,12 @@ function HeroVisual() {
       transition={{ duration: 0.55, delay: 0.24, ease: [0.22, 1, 0.36, 1] }}
     >
       <Card className="relative overflow-hidden p-2 sm:p-3">
+        <Badge
+          variant="neutral"
+          className="absolute right-5 top-5 z-10 bg-white/95 sm:right-7 sm:top-7"
+        >
+          Illustrative preview
+        </Badge>
         <div className="overflow-hidden rounded-[calc(var(--radius-lg)-2px)] bg-slate-100">
           <img
             src="/images/hero-workspace.jpg"
@@ -95,11 +101,11 @@ function DiscoveryPreview() {
               Find creators who fit the audience, not just the brief.
             </h2>
             <p className="mt-5 max-w-xl text-base leading-7 text-slate-600">
-              Compare audience fit, platforms, location, engagement, and pricing
-              before starting a conversation.
+              Review creator categories, platforms, location, audience size, and starting price
+              before planning a collaboration.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              {['Audience fit', 'Platform', 'Budget'].map((label) => (
+              {['Category', 'Platform', 'Audience size', 'Starting price'].map((label) => (
                 <span
                   key={label}
                   className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700"
@@ -119,7 +125,7 @@ function DiscoveryPreview() {
                   Search creators or categories
                 </div>
                 <div className="flex h-11 items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">
-                  128 results
+                  Demo preview
                 </div>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -142,8 +148,8 @@ function DiscoveryPreview() {
                 ))}
               </div>
               <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
-                <span>Showing curated demo profiles</span>
-                <span className="font-semibold text-indigo-600">Compare profiles →</span>
+                <span>Illustrative profiles only · not live creator data</span>
+                <span className="font-semibold text-indigo-600">Advertiser sign-in required</span>
               </div>
             </div>
           </Reveal>
@@ -323,9 +329,9 @@ export function LandingPage() {
         <Container>
           <Reveal>
             <SectionHeading
-              eyebrow="How AdConnect works"
+              eyebrow="How Brandora works"
               title="A clear path from first fit to finished work"
-              description="AdConnect makes each stage of a collaboration understandable for both brands and creators."
+              description="Brandora makes each stage of a collaboration understandable for both brands and creators."
             />
           </Reveal>
           <StaggerGroup className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
@@ -353,7 +359,7 @@ export function LandingPage() {
             <SectionHeading
               eyebrow="Featured creators"
               title="Find the right creative voice"
-              description="Explore sample profiles to see how audience, platform, category, and pricing come together."
+              description="Fictional sample profiles show the discovery experience. Live creator profiles are available only in the signed-in advertiser workspace."
               align="left"
             />
             <Button as={Link} to="/creators" variant="secondary">
@@ -428,7 +434,7 @@ export function LandingPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Campaign overview
+                    Illustrative campaign preview
                   </p>
                   <p className="mt-1 font-bold text-white">Summer Product Launch</p>
                 </div>
@@ -587,7 +593,7 @@ export function LandingPage() {
             <SectionHeading
               eyebrow="Frequently asked"
               title="Common questions"
-              description="A practical introduction to how AdConnect supports creator collaborations."
+              description="A practical introduction to how Brandora supports creator collaborations."
               align="left"
             />
             <div>

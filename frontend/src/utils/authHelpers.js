@@ -1,5 +1,14 @@
 export function normalizeApiErrors(error) {
   const data = error?.response?.data
+  const status = error?.response?.status
+
+  if (status >= 500) {
+    return {
+      form: 'The server could not complete the request. Try again in a moment.',
+      fields: {},
+    }
+  }
+
   if (!data) {
     return {
       form: 'We could not reach the server. Check your connection and try again.',
@@ -20,6 +29,13 @@ export function normalizeApiErrors(error) {
     form: Object.keys(fields).length ? '' : 'The request could not be completed.',
     fields,
   }
+}
+
+export function getApiErrorMessage(error, fallback = 'The request could not be completed.') {
+  const normalized = normalizeApiErrors(error)
+  if (normalized.form) return normalized.form
+  const messages = Object.values(normalized.fields).flat()
+  return messages.length ? messages.join(' ') : fallback
 }
 
 export function getSafeRedirect(search) {

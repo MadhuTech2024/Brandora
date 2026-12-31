@@ -1,6 +1,8 @@
 from django.contrib.auth.models import User
 from django.db import models
 
+from .storage import private_media_storage
+
 from campaigns.models import Campaign
 
 
@@ -120,6 +122,21 @@ class PortfolioItem(models.Model):
     platform = models.CharField(max_length=100, blank=True)
     external_url = models.URLField(blank=True)
     image_url = models.URLField(blank=True)
+    is_private = models.BooleanField(default=False)
+    is_published = models.BooleanField(default=False)
+    source_deliverable = models.ForeignKey(
+        "Deliverable",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="portfolio_items",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    media_file = models.FileField(
+        upload_to="portfolio/%Y/%m/%d/",
+        storage=private_media_storage,
+        blank=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

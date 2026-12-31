@@ -5,26 +5,39 @@ import { CreatorLoadingPanel } from '../../components/creator/CreatorLoadingPane
 import { CreatorStatusBadge } from '../../components/creator/CreatorStatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { PaginationControls } from '../../components/ui/PaginationControls'
 import { Select } from '../../components/ui/Select'
 import { useCreatorResource } from '../../hooks/useCreatorResource'
 import { creatorService } from '../../services/creatorService'
+import { getApiErrorMessage } from '../../utils/authHelpers'
 
 export function CreatorRequestsPage() {
   const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
   const [error, setError] = useState('')
+  const [responding, setResponding] = useState(null)
   const resource = useCreatorResource(
-    () => creatorService.getRequests({ status: status || undefined }),
-    [status],
+    (signal) =>
+      creatorService.getRequests({ status: status || undefined, page }, { signal }),
+    [status, page],
   )
   const requests = creatorService.listData({ data: resource.data })
 
   const respond = async (request, decision) => {
+    if (responding) return
     setError('')
+    setResponding(request.id)
     try {
       await creatorService.respondToRequest(request.id, decision)
-      resource.reload()
+      if (page === 1) {
+        await resource.reload()
+      } else {
+        setPage(1)
+      }
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'The invitation could not be updated.')
+      setError(getApiErrorMessage(requestError, 'The invitation could not be updated.'))
+    } finally {
+      setResponding(null)
     }
   }
 
@@ -38,12 +51,17 @@ export function CreatorRequestsPage() {
         <p className="mt-2 text-sm text-[var(--color-muted)]">Review campaign requirements and respond to invitations.</p>
       </div>
       <div className="mt-7 max-w-xs">
-        <Select id="creator-request-status" label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <Select id="creator-request-status" label="Status" value={status} onChange={(event) => {
+          setStatus(event.target.value)
+          setPage(1)
+        }}>
           <option value="">All requests</option>
           <option value="PENDING">Pending</option>
           <option value="ACCEPTED">Accepted</option>
           <option value="REJECTED">Rejected</option>
           <option value="IN_PROGRESS">In progress</option>
+          <option value="SUBMITTED">Submitted</option>
+          <option value="REVISION_REQUESTED">Revision requested</option>
           <option value="COMPLETED">Completed</option>
         </Select>
       </div>
@@ -76,8 +94,8 @@ export function CreatorRequestsPage() {
                 </div>
                 {request.status === 'PENDING' && (
                   <div className="mt-5 flex flex-col gap-3 border-t border-[var(--color-border)] pt-5 sm:flex-row sm:justify-end">
-                    <Button variant="secondary" onClick={() => respond(request, 'REJECTED')}>Reject request</Button>
-                    <Button onClick={() => respond(request, 'ACCEPTED')}>Accept request</Button>
+                    <Button variant="secondary" onClick={() => respond(request, 'REJECTED')} disabled={Boolean(responding)}>Reject request</Button>
+                    <Button onClick={() => respond(request, 'ACCEPTED')} disabled={Boolean(responding)}>Accept request</Button>
                   </div>
                 )}
               </Card>
@@ -90,6 +108,9 @@ export function CreatorRequestsPage() {
           </div>
         )}
       </div>
+      {!resource.error && !resource.isLoading && (
+        <PaginationControls data={resource.data} page={page} onPageChange={setPage} />
+      )}
     </div>
   )
 }
