@@ -40,6 +40,7 @@ function renderAuthRoutes(initialEntry = '/login') {
               <Route path="/creator" element={<p>Creator dashboard</p>} />
             </Route>
           </Route>
+          <Route path="/unauthorized" element={<p>Access unavailable</p>} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -122,5 +123,23 @@ describe('Auth routing integration', () => {
     renderAuthRoutes('/advertiser')
 
     expect(await screen.findByText('Advertiser dashboard')).toBeInTheDocument()
+  })
+
+  it('redirects authenticated users with a missing role to unauthorized instead of landing', async () => {
+    const user = userEvent.setup()
+    mocks.refreshSession.mockResolvedValue(null)
+    mocks.login.mockResolvedValue({
+      access: 'access-token',
+      user: { id: 13, email: 'norole@example.com', role: '' },
+    })
+
+    renderAuthRoutes('/login')
+
+    await user.type(await screen.findByLabelText('Email address'), 'norole@example.com')
+    await user.type(screen.getByLabelText('Password'), 'StrongPass123!')
+    fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form'))
+
+    expect(await screen.findByText('Access unavailable')).toBeInTheDocument()
+    expect(screen.queryByText('Public landing page')).not.toBeInTheDocument()
   })
 })

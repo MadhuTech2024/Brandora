@@ -44,11 +44,11 @@ describe('authHelpers', () => {
     ).toBe('An active request already exists.')
   })
 
-  it('resolves role home routes case-insensitively and falls back to landing', () => {
+  it('resolves role home routes case-insensitively and falls back to unauthorized', () => {
     expect(getRoleHome('ADVERTISER')).toBe('/advertiser')
     expect(getRoleHome('advertiser')).toBe('/advertiser')
     expect(getRoleHome('CREATOR')).toBe('/creator')
     expect(getRoleHome('ADMIN')).toBe('/admin')
-    expect(getRoleHome('')).toBe('/')
+    expect(getRoleHome('')).toBe('/unauthorized')
   })
 })

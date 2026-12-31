@@ -58,5 +58,5 @@ export function getRoleHome(role) {
   if (normalized === 'ADMIN') return '/admin'
   if (normalized === 'CREATOR') return '/creator'
   if (normalized === 'ADVERTISER') return '/advertiser'
-  return '/'
+  return '/unauthorized'
 }

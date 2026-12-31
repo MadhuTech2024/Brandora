@@ -33,6 +33,53 @@ class AuthenticationTests(TestCase):
         self.assertIn("access", response.data)
         self.assertEqual(response.data["user"]["role"], "ADVERTISER")
 
+    def test_advertiser_and_creator_registration_create_profiles_and_me_returns_role(self):
+        advertiser_response = self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "Jordan Lee",
+                "email": "jordan.adv@example.com",
+                "password": "StrongPass123!",
+                "role": "ADVERTISER",
+                "organization_name": "BrandCo",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(advertiser_response.status_code, 201)
+        self.assertEqual(advertiser_response.data["user"]["role"], "ADVERTISER")
+        adv_user = User.objects.get(email="jordan.adv@example.com")
+        self.assertEqual(adv_user.profile.role, UserProfile.Role.ADVERTISER)
+        adv_me = self.client.get(
+            "/api/auth/me/",
+            HTTP_AUTHORIZATION=f"Bearer {advertiser_response.data['access']}",
+        )
+        self.assertEqual(adv_me.status_code, 200)
+        self.assertEqual(adv_me.data["role"], "ADVERTISER")
+
+        creator_response = self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "Casey Rivera",
+                "email": "casey.creator@example.com",
+                "password": "StrongPass123!",
+                "role": "CREATOR",
+                "creator_display_name": "Casey Creates",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(creator_response.status_code, 201)
+        self.assertEqual(creator_response.data["user"]["role"], "CREATOR")
+        creator_user = User.objects.get(email="casey.creator@example.com")
+        self.assertEqual(creator_user.profile.role, UserProfile.Role.CREATOR)
+        creator_me = self.client.get(
+            "/api/auth/me/",
+            HTTP_AUTHORIZATION=f"Bearer {creator_response.data['access']}",
+        )
+        self.assertEqual(creator_me.status_code, 200)
+        self.assertEqual(creator_me.data["role"], "CREATOR")
+
     def test_creator_registration_requires_display_name(self):
         response = self.client.post(
             "/api/auth/register/",
