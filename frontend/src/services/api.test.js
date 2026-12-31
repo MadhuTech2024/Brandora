@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import api, { setCsrfToken } from './api'
+import api, { normalizeApiBaseUrl, setCsrfToken } from './api'
 import { authTokenStore } from './authTokenStore'
 
 const originalAdapter = api.defaults.adapter
@@ -113,5 +113,38 @@ describe('API authentication interceptor', () => {
     expect(onUnavailable).toHaveBeenCalledOnce()
     expect(authTokenStore.get()).toBe('old-access-token')
     window.removeEventListener('adconnect:session-unavailable', onUnavailable)
+  })
+})
+
+describe('normalizeApiBaseUrl', () => {
+  it('appends /api once when missing or when trailing slashes are present', () => {
+    expect(normalizeApiBaseUrl('https://brandora-api-er0r.onrender.com')).toBe(
+      'https://brandora-api-er0r.onrender.com/api',
+    )
+    expect(normalizeApiBaseUrl('https://brandora-api-er0r.onrender.com/')).toBe(
+      'https://brandora-api-er0r.onrender.com/api',
+    )
+    expect(normalizeApiBaseUrl('https://brandora-api-er0r.onrender.com/api')).toBe(
+      'https://brandora-api-er0r.onrender.com/api',
+    )
+    expect(normalizeApiBaseUrl('https://brandora-api-er0r.onrender.com/api/')).toBe(
+      'https://brandora-api-er0r.onrender.com/api',
+    )
+    expect(normalizeApiBaseUrl('')).toBe('')
+  })
+
+  it('resolves auth endpoints under /api even when paths start with /', () => {
+    const client = axios.create({
+      baseURL: normalizeApiBaseUrl('https://brandora-api-er0r.onrender.com'),
+    })
+    expect(client.getUri({ url: '/auth/csrf/' })).toBe(
+      'https://brandora-api-er0r.onrender.com/api/auth/csrf/',
+    )
+    expect(client.getUri({ url: '/auth/login/' })).toBe(
+      'https://brandora-api-er0r.onrender.com/api/auth/login/',
+    )
+    expect(client.getUri({ url: '/auth/register/' })).toBe(
+      'https://brandora-api-er0r.onrender.com/api/auth/register/',
+    )
   })
 })

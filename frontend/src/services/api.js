@@ -2,7 +2,13 @@ import axios from 'axios'
 
 import { authTokenStore } from './authTokenStore'
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
+export function normalizeApiBaseUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim().replace(/\/+$/, '')
+  if (!trimmed) return ''
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`
+}
+
+const apiBaseUrl = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL)
 
 if (import.meta.env.PROD && !apiBaseUrl) {
   throw new Error('VITE_API_BASE_URL must be configured for production.')
