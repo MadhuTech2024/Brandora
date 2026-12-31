@@ -49,9 +49,14 @@ export function getSafeRedirect(search) {
   return destination
 }
 
+export function normalizeRole(role) {
+  return String(role || '').trim().toUpperCase()
+}
+
 export function getRoleHome(role) {
-  if (role === 'ADMIN') return '/admin'
-  if (role === 'CREATOR') return '/creator'
-  if (role === 'ADVERTISER') return '/advertiser'
+  const normalized = normalizeRole(role)
+  if (normalized === 'ADMIN') return '/admin'
+  if (normalized === 'CREATOR') return '/creator'
+  if (normalized === 'ADVERTISER') return '/advertiser'
   return '/'
 }

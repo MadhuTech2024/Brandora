@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -67,6 +69,28 @@ class AuthenticationTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("email", response.data)
+
+    def test_registration_rolls_back_user_when_profile_creation_fails(self):
+        with patch(
+            "accounts.serializers.UserProfile.objects.create",
+            side_effect=RuntimeError("profile creation failed"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    "/api/auth/register/",
+                    {
+                        "full_name": "Jordan Blake",
+                        "email": "rollback@example.com",
+                        "password": "StrongPass123!",
+                        "role": "CREATOR",
+                        "creator_display_name": "Jordan Blake",
+                    },
+                    format="json",
+                    **self.headers,
+                )
+
+        self.assertFalse(User.objects.filter(email="rollback@example.com").exists())
+        self.assertFalse(UserProfile.objects.filter(user__email="rollback@example.com").exists())
 
     def test_login_refresh_me_and_logout(self):
         user = User.objects.create_user(

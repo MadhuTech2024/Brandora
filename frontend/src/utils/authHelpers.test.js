@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getApiErrorMessage, getSafeRedirect, normalizeApiErrors } from './authHelpers'
+import { getApiErrorMessage, getRoleHome, getSafeRedirect, normalizeApiErrors } from './authHelpers'
 
 describe('authHelpers', () => {
   it('normalizes detail and field validation errors', () => {
@@ -42,5 +42,13 @@ describe('authHelpers', () => {
         response: { status: 400, data: { creator_id: ['An active request already exists.'] } },
       }),
     ).toBe('An active request already exists.')
+  })
+
+  it('resolves role home routes case-insensitively and falls back to landing', () => {
+    expect(getRoleHome('ADVERTISER')).toBe('/advertiser')
+    expect(getRoleHome('advertiser')).toBe('/advertiser')
+    expect(getRoleHome('CREATOR')).toBe('/creator')
+    expect(getRoleHome('ADMIN')).toBe('/admin')
+    expect(getRoleHome('')).toBe('/')
   })
 })

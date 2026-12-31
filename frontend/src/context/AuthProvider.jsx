@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { authService } from '../services/authService'
 import { authTokenStore } from '../services/authTokenStore'
-import { normalizeApiErrors } from '../utils/authHelpers'
+import { normalizeApiErrors, normalizeRole } from '../utils/authHelpers'
 import { AuthContext } from './authContext'
 
 export function AuthProvider({ children }) {
@@ -100,7 +100,7 @@ export function AuthProvider({ children }) {
       logout,
       refreshSession,
       retrySession,
-      hasRole: (role) => user?.role === role,
+      hasRole: (role) => normalizeRole(user?.role) === normalizeRole(role),
     }),
     [isLoading, login, logout, refreshSession, register, retrySession, sessionError, user],
   )
