@@ -10,7 +10,7 @@ from rest_framework.viewsets import ModelViewSet
 from advertisers.permissions import IsAdvertiser
 from collaborations.models import CollaborationRequest, Deliverable
 from .lifecycle import CANCELLABLE_CAMPAIGN_STATUSES
-from .models import Campaign, CampaignMedia
+from .models import Campaign, CampaignApplication, CampaignMedia
 from .application_services import active_commitment_count
 from .serializers import CampaignSerializer
 
@@ -209,6 +209,10 @@ class CampaignViewSet(ModelViewSet):
             campaign__advertiser=request.user,
             status=CollaborationRequest.Status.PENDING,
         ).count()
+        pending_applications = CampaignApplication.objects.filter(
+            campaign__advertiser=request.user,
+            status=CampaignApplication.Status.PENDING,
+        ).count()
         return Response(
             {
                 "total_campaigns": campaigns.count(),
@@ -217,6 +221,7 @@ class CampaignViewSet(ModelViewSet):
                     status=Campaign.Status.COMPLETED
                 ).count(),
                 "pending_requests": pending_requests,
+                "pending_applications": pending_applications,
                 "total_budget": campaigns.aggregate(total=Sum("budget"))["total"] or 0,
             }
         )

@@ -587,6 +587,44 @@ class CampaignApplicationApiTests(TestCase):
             portfolio_items=[],
         )
 
+    def test_summary_tracks_pending_applications_and_creator_sees_updated_status(self):
+        submit_response = self.submit()
+        self.assertEqual(submit_response.status_code, 201)
+        application_id = submit_response.data["id"]
+
+        self.client.force_authenticate(self.advertiser)
+        summary_response = self.client.get("/api/campaigns/summary/")
+        self.assertEqual(summary_response.status_code, 200)
+        self.assertEqual(summary_response.data["pending_applications"], 1)
+
+        self.client.force_authenticate(self.other_advertiser)
+        other_summary = self.client.get("/api/campaigns/summary/")
+        self.assertEqual(other_summary.status_code, 200)
+        self.assertEqual(other_summary.data["pending_applications"], 0)
+        other_managed = self.client.get("/api/campaigns/managed-applications/")
+        self.assertEqual(other_managed.status_code, 200)
+        self.assertEqual(len(other_managed.data["results"]), 0)
+
+        self.client.force_authenticate(None)
+        unauth_managed = self.client.get("/api/campaigns/managed-applications/")
+        self.assertEqual(unauth_managed.status_code, 401)
+
+        self.client.force_authenticate(self.advertiser)
+        accept_response = self.client.post(
+            f"/api/campaigns/managed-applications/{application_id}/accept/"
+        )
+        self.assertEqual(accept_response.status_code, 200)
+        self.assertEqual(accept_response.data["status"], "ACCEPTED")
+
+        after_summary = self.client.get("/api/campaigns/summary/")
+        self.assertEqual(after_summary.status_code, 200)
+        self.assertEqual(after_summary.data["pending_applications"], 0)
+
+        self.client.force_authenticate(self.creator)
+        my_apps = self.client.get("/api/campaigns/my-applications/")
+        self.assertEqual(my_apps.status_code, 200)
+        self.assertEqual(my_apps.data["results"][0]["status"], "ACCEPTED")
+
 
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL locking is required.")
 class CampaignApplicationConcurrencyTests(TransactionTestCase):

@@ -29,6 +29,15 @@ function formatCurrency(value) {
   }).format(value || 0)
 }
 
+function formatDate(value) {
+  if (!value) return 'Recently'
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date(value))
+}
+
 export function AdvertiserDashboard() {
   const { user } = useAuth()
   const profile = useAdvertiserResource(
@@ -73,10 +82,12 @@ export function AdvertiserDashboard() {
           tone: 'bg-[var(--color-brand-soft)] text-[var(--color-ink)]',
         },
         {
-          label: 'Pending requests',
-          value: summary.data.pending_requests ?? 0,
+          label: 'Pending applications',
+          value:
+            summary.data.pending_applications ??
+            applicationItems.filter((item) => item.status === 'PENDING').length,
           icon: Clock3,
-          to: '/advertiser/requests',
+          to: '/advertiser/applications',
           tone: 'bg-[var(--color-warning-soft)] text-[var(--color-warning)]',
         },
         {
@@ -246,7 +257,15 @@ export function AdvertiserDashboard() {
                 Review all
               </Link>
             </div>
-            {applicationItems.length ? (
+            {applications.error ? (
+              <div className="mt-4">
+                <ErrorPanel message={applications.error} onRetry={applications.reload} />
+              </div>
+            ) : applications.isLoading ? (
+              <div className="mt-4">
+                <LoadingPanel rows={3} />
+              </div>
+            ) : applicationItems.length ? (
               <div className="mt-4 divide-y divide-[var(--color-border)]">
                 {applicationItems.slice(0, 4).map((app) => (
                   <Link
@@ -259,7 +278,7 @@ export function AdvertiserDashboard() {
                         {app.creator_display_name || app.creator_name || 'Creator'}
                       </p>
                       <p className="mt-0.5 truncate text-xs text-[var(--color-muted)]">
-                        {app.campaign_title}
+                        {app.campaign_title} · {formatDate(app.created_at)}
                       </p>
                     </div>
                     <StatusBadge status={app.status} />
