@@ -61,6 +61,20 @@ describe('AuthProvider', () => {
     expect(await screen.findByText('Signed out')).toBeInTheDocument()
   })
 
+  it('clears an incomplete session missing a valid role', async () => {
+    refreshSession.mockResolvedValue({
+      user: { email: 'norole@example.com', role: '' },
+    })
+
+    render(
+      <AuthProvider>
+        <AuthState />
+      </AuthProvider>,
+    )
+
+    expect(await screen.findByText('Signed out')).toBeInTheDocument()
+  })
+
   it('preserves the current user when a refresh fails temporarily', async () => {
     const user = userEvent.setup()
     refreshSession

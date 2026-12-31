@@ -142,4 +142,56 @@ describe('Auth routing integration', () => {
     expect(await screen.findByText('Access unavailable')).toBeInTheDocument()
     expect(screen.queryByText('Public landing page')).not.toBeInTheDocument()
   })
+
+  it('shows the login form when visiting /login without authentication or after a refresh failure', async () => {
+    mocks.refreshSession.mockRejectedValue(new Error('Network Error'))
+
+    renderAuthRoutes('/login')
+
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(screen.queryByText('Access unavailable')).not.toBeInTheDocument()
+  })
+
+  it('clears incomplete restored sessions without a valid role and allows /login access', async () => {
+    mocks.refreshSession.mockResolvedValue({
+      access: 'stale-token',
+      user: { id: 13, email: 'norole@example.com', role: '' },
+    })
+
+    renderAuthRoutes('/login')
+
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(screen.queryByText('Access unavailable')).not.toBeInTheDocument()
+  })
+
+  it('redirects an already authenticated advertiser from /login to the advertiser dashboard', async () => {
+    mocks.refreshSession.mockResolvedValue({
+      access: 'access-token',
+      user: { id: 10, email: 'brand@example.com', role: 'ADVERTISER' },
+    })
+
+    renderAuthRoutes('/login')
+
+    expect(await screen.findByText('Advertiser dashboard')).toBeInTheDocument()
+  })
+
+  it('redirects an already authenticated creator from /login to the creator dashboard', async () => {
+    mocks.refreshSession.mockResolvedValue({
+      access: 'access-token',
+      user: { id: 12, email: 'creator@example.com', role: 'CREATOR' },
+    })
+
+    renderAuthRoutes('/login')
+
+    expect(await screen.findByText('Creator dashboard')).toBeInTheDocument()
+  })
+
+  it('does not prematurely redirect while authentication state is loading', () => {
+    mocks.refreshSession.mockImplementation(() => new Promise(() => {}))
+
+    renderAuthRoutes('/login')
+
+    expect(screen.getByText('Restoring your session…')).toBeInTheDocument()
+    expect(screen.queryByText('Access unavailable')).not.toBeInTheDocument()
+  })
 })

@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../../hooks/useAuth'
-import { getRoleHome, getSafeRedirect } from '../../utils/authHelpers'
+import { getRoleHome, getSafeRedirect, hasValidRole } from '../../utils/authHelpers'
 import { AuthLoadingState } from './AuthLoadingState'
 
 export function GuestRoute() {
@@ -9,7 +9,7 @@ export function GuestRoute() {
   const location = useLocation()
 
   if (isLoading) return <AuthLoadingState />
-  if (isAuthenticated) {
+  if (isAuthenticated && hasValidRole(user?.role)) {
     const destination = getSafeRedirect(location.search) || getRoleHome(user.role)
     return <Navigate to={destination} replace />
   }

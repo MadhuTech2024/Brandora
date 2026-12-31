@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { authService } from '../services/authService'
 import { authTokenStore } from '../services/authTokenStore'
-import { normalizeApiErrors, normalizeRole } from '../utils/authHelpers'
+import { hasValidRole, normalizeApiErrors, normalizeRole } from '../utils/authHelpers'
 import { AuthContext } from './authContext'
 
 export function AuthProvider({ children }) {
@@ -20,13 +20,17 @@ export function AuthProvider({ children }) {
     try {
       const response = await authService.refreshSession()
       setSessionError('')
-      if (!response?.user) {
+      if (!response?.user || !hasValidRole(response.user.role)) {
         clearSession()
         return null
       }
       setUser(response.user)
       return response.user
     } catch (error) {
+      if (error?.response?.status === 401) {
+        clearSession()
+        return null
+      }
       setSessionError(normalizeApiErrors(error).form)
       return null
     }

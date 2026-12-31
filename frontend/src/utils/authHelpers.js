@@ -49,8 +49,14 @@ export function getSafeRedirect(search) {
   return destination
 }
 
+const VALID_ROLES = new Set(['ADMIN', 'CREATOR', 'ADVERTISER'])
+
 export function normalizeRole(role) {
   return String(role || '').trim().toUpperCase()
+}
+
+export function hasValidRole(role) {
+  return VALID_ROLES.has(normalizeRole(role))
 }
 
 export function getRoleHome(role) {
